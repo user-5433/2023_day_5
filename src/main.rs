@@ -68,7 +68,7 @@ fn get_min_location() -> Result<i64, AlmanacError> {
         };
     }
 
-    min_location.ok_or_else(|| AlmanacError::NoSeedsFound)
+    min_location.ok_or(AlmanacError::NoSeedsFound)
 }
 
 
@@ -207,7 +207,7 @@ fn get_min_location_2() -> Result<i64, AlmanacError> {
         .iter()
         .map(|range| range.min)
         .min()
-        .ok_or_else(|| AlmanacError::NoSeedsFound)
+        .ok_or(AlmanacError::NoSeedsFound)
 }
 
 
