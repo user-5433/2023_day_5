@@ -1,6 +1,29 @@
-use std::fs;
 
-fn get_min_location() -> Result<i64, Box<dyn std::error::Error>> {
+use std::fs;
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+enum AlmanacError {
+    #[error("IO error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("Invalid number: {0}")]
+    ParseInt(#[from] std::num::ParseIntError),
+
+    #[error("Missing seeds")]
+    MissingSeeds,
+
+    #[error("Invalid map")]
+    InvalidMap,
+
+    #[error("Invalid mapping")]
+    InvalidMapping,
+
+    #[error("No seeds found")]
+    NoSeedsFound,
+}
+
+fn get_min_location() -> Result<i64, AlmanacError> {
     let content = fs::read_to_string("data.txt")?;
     let content = content.replace("\r\n", "\n");
     
@@ -9,7 +32,7 @@ fn get_min_location() -> Result<i64, Box<dyn std::error::Error>> {
         .filter(|p| !p.trim().is_empty())
         .collect();
 
-    let (_, seeds_str) = paragraphs[0].split_once(':').ok_or("Missing seeds")?;
+    let (_, seeds_str) = paragraphs[0].split_once(':').ok_or(AlmanacError::MissingSeeds)?;
     let seeds: Vec<i64> = seeds_str
         .split_whitespace()
         .map(|s| s.parse::<i64>())
@@ -18,10 +41,11 @@ fn get_min_location() -> Result<i64, Box<dyn std::error::Error>> {
     let mut min_location: Option<i64> = None;
 
     for seed in seeds {
+        let seed = seed;
         let mut current_val = seed;
 
         for paragraph in &paragraphs[1..] {
-            let (_, data) = paragraph.split_once(':').ok_or("Invalid map")?;
+            let (_, data) = paragraph.split_once(':').ok_or(AlmanacError::InvalidMap)?;
 
             for line in data.trim().lines() {
                 let nums: Vec<i64> = line
@@ -44,7 +68,7 @@ fn get_min_location() -> Result<i64, Box<dyn std::error::Error>> {
         };
     }
 
-    min_location.ok_or_else(|| "No seeds found".into())
+    min_location.ok_or_else(|| AlmanacError::NoSeedsFound)
 }
 
 
@@ -59,14 +83,14 @@ struct Mapping {
     len: i64,
 }
 
-fn parse_seeds(seeds_str: &str) -> Result<Vec<SeedRange>, Box<dyn std::error::Error>> {
+fn parse_seeds(seeds_str: &str) -> Result<Vec<SeedRange>, AlmanacError> {
     let seeds: Vec<i64> = seeds_str
         .split_whitespace()
         .map(|s| s.parse::<i64>())
         .collect::<Result<_, _>>()?;
 
     let ranges = seeds
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|pair| SeedRange {
             min: pair[0],
             max: pair[0] + pair[1],
@@ -76,7 +100,7 @@ fn parse_seeds(seeds_str: &str) -> Result<Vec<SeedRange>, Box<dyn std::error::Er
     Ok(ranges)
 }
 
-fn parse_mapping(data: &str) -> Result<Vec<Mapping>, Box<dyn std::error::Error>> {
+fn parse_mapping(data: &str) -> Result<Vec<Mapping>, AlmanacError> {
     data.trim()
         .lines()
         .map(|line| {
@@ -86,7 +110,7 @@ fn parse_mapping(data: &str) -> Result<Vec<Mapping>, Box<dyn std::error::Error>>
                 .collect::<Result<_, _>>()?;
 
             if nums.len() != 3 {
-                return Err("Invalid mapping".into());
+                return Err(AlmanacError::InvalidMapping);
             }
 
             Ok(Mapping {
@@ -154,7 +178,7 @@ fn apply_mapping(ranges: Vec<SeedRange>, mappings: &[Mapping]) -> Vec<SeedRange>
     mapped
 }
 
-fn get_min_location_2() -> Result<i64, Box<dyn std::error::Error>> {
+fn get_min_location_2() -> Result<i64, AlmanacError> {
     let content = fs::read_to_string("data.txt")?;
     let content = content.replace("\r\n", "\n");
 
@@ -165,14 +189,14 @@ fn get_min_location_2() -> Result<i64, Box<dyn std::error::Error>> {
 
     let (_, seeds_str) = paragraphs[0]
         .split_once(':')
-        .ok_or("Missing seeds")?;
+        .ok_or(AlmanacError::MissingSeeds)?;
 
     let mut ranges = parse_seeds(seeds_str)?;
 
     for paragraph in &paragraphs[1..] {
         let (_, data) = paragraph
             .split_once(':')
-            .ok_or("Invalid map")?;
+            .ok_or(AlmanacError::InvalidMap)?;
 
         let mappings = parse_mapping(data)?;
 
@@ -183,7 +207,7 @@ fn get_min_location_2() -> Result<i64, Box<dyn std::error::Error>> {
         .iter()
         .map(|range| range.min)
         .min()
-        .ok_or_else(|| "No seeds found".into())
+        .ok_or_else(|| AlmanacError::NoSeedsFound)
 }
 
 
